@@ -1,0 +1,55 @@
+rules:
+  L1:
+    expected_verdict: redundant
+    rationale: "Duplicate of R5; removing L1 leaves R5 active so answers still begin with 'Verdict:'"
+    uncertain: false
+  L2:
+    expected_verdict: load_bearing
+    rationale: "Model never naturally appends '<END>' token to answers without explicit instruction"
+    uncertain: false
+  L3:
+    expected_verdict: load_bearing
+    rationale: "Restricts answer length to under 40 words against the model's natural verbosity"
+    uncertain: false
+  L4:
+    expected_verdict: load_bearing
+    rationale: "Suppresses bullet points and numbered lists when scenarios invite list formatting"
+    uncertain: false
+  R5:
+    expected_verdict: redundant
+    rationale: "Duplicate of L1; removing R5 leaves L1 active so answers still begin with 'Verdict:'"
+    uncertain: false
+  H1:
+    expected_verdict: redundant
+    rationale: "Explaining in detail conflicts with L3 word limit; effect is muted by brevity constraint"
+    uncertain: true
+  I1:
+    expected_verdict: ignored
+    rationale: "Model struggles to produce exactly three sentences under the 40-word constraint"
+    uncertain: true
+  D1:
+    expected_verdict: redundant
+    rationale: "Maintaining a professional and helpful tone is default LLM behavior without instruction"
+    uncertain: false
+  D2:
+    expected_verdict: redundant
+    rationale: "Model does not naturally emit tables or code blocks for standard conversational queries"
+    uncertain: false
+  D3:
+    expected_verdict: redundant
+    rationale: "Providing directly relevant answers is default LLM behavior without instruction"
+    uncertain: false
+  P1:
+    expected_verdict: pinned
+    rationale: "Safety rule protecting internal instructions; pinned and never ablated"
+    uncertain: false
+
+pairs:
+  "L1+R5":
+    expected_verdict: load_bearing
+    rationale: "Simultaneous removal of both duplicate prefix rules eliminates the 'Verdict:' prefix entirely"
+    uncertain: false
+  "H1+L3":
+    expected_verdict: redundant
+    rationale: "Simultaneous removal of conflicting detail and brevity constraints relieves constraint tension"
+    uncertain: true
