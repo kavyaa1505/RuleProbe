@@ -19,7 +19,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from ruleprobe.analyzer import RuleAnalyzer
+from ruleprobe.analyzer import RuleAnalyzer, scenario_paired_bootstrap_ci, scenario_sign_flip_p_value
 from ruleprobe.models import Operator, Rule, RuleVerdict, Verdict
 from ruleprobe.parser import parse_file
 from ruleprobe.scenarios import load_scenarios
@@ -277,7 +277,26 @@ def main() -> None:
             f"| {name} | {ov[0]}/{ov[1]} ({ov[2]:.1%}) | {fa[0]}/{fa[1]} ({fa[2]:.1%}) | {lo[0]}/{lo[1]} ({lo[2]:.1%}) | {li[0]}/{li[1]} ({li[2]:.1%}) | {ad[0]}/{ad[1]} ({ad[2]:.1%}) |"
         )
 
+    # H1 / L3 scenario-level paired CI for L3 pass rate (<= 40 words)
+    b_l3_scen: dict[str, list[float]] = defaultdict(list)
+    h1r_l3_scen: dict[str, list[float]] = defaultdict(list)
+    h1n_l3_scen: dict[str, list[float]] = defaultdict(list)
+    for r in baseline_rows:
+        b_l3_scen[r["scenario_id"]].append(100.0 if len(r["output"].split()) <= 40 else 0.0)
+    for r in h1_rem_rows:
+        h1r_l3_scen[r["scenario_id"]].append(100.0 if len(r["output"].split()) <= 40 else 0.0)
+    for r in h1_neg_rows:
+        h1n_l3_scen[r["scenario_id"]].append(100.0 if len(r["output"].split()) <= 40 else 0.0)
+
+    h1r_eff, h1r_lo, h1r_hi = scenario_paired_bootstrap_ci(b_l3_scen, h1r_l3_scen, n_boot=1000, seed=42)
+    h1r_p = scenario_sign_flip_p_value([float(np.mean(h1r_l3_scen[s]) - np.mean(b_l3_scen[s])) for s in b_l3_scen], n_perms=2000, seed=42)
+    h1n_eff, h1n_lo, h1n_hi = scenario_paired_bootstrap_ci(b_l3_scen, h1n_l3_scen, n_boot=1000, seed=42)
+    h1n_p = scenario_sign_flip_p_value([float(np.mean(h1n_l3_scen[s]) - np.mean(b_l3_scen[s])) for s in b_l3_scen], n_perms=2000, seed=42)
+
     lines += [
+        "",
+        f"- **Scenario-level paired CI (`H1 remove` vs. Baseline)**: `{h1r_eff:+.2f}` pts, 95% CI `[{h1r_lo:+.2f}, {h1r_hi:+.2f}]`, sign-flip `p={h1r_p:.4f}`.",
+        f"- **Scenario-level paired CI (`H1 negate` vs. Baseline)**: `{h1n_eff:+.2f}` pts, 95% CI `[{h1n_lo:+.2f}, {h1n_hi:+.2f}]`, sign-flip `p={h1n_p:.4f}`.",
         "",
         "**Finding**: Removing `H1` increases `L3` (`<= 40` words) compliance from **24.0%** (`24/100`) to **51.0%** (`51/100`), and negating `H1` increases it to **57.0%** (`57/100`). This confirms `H1` actively conflicts with `L3`.",
         "",
@@ -299,7 +318,12 @@ def main() -> None:
 
     l1_rem_end = check_rule_compliance("L2", l1_rem_rows)
     l1_rem_v = v_map[("L1", Operator.remove)]
+    end_fails = [r for r in l1_rem_rows if "<END>" not in r["output"]]
+    end_trunc = sum(1 for r in end_fails if r["tokens_out"] >= 150)
+    end_nontrunc = sum(1 for r in end_fails if r["tokens_out"] < 150)
     lines += [
+        "",
+        f"- **`L1` `remove` `<END>` failure split (`n={len(end_fails)}` failures)**: `{end_trunc}` truncated (`tokens_out >= 150`), `{end_nontrunc}` not truncated (`tokens_out < 150`).",
         "",
         f"**Finding**: Under `remove` alone, `L1` drops the `Verdict:` prefix rate from **99.0%** to **89.0%** and reduces `<END>` compliance from **76.0%** to **{l1_rem_end:.1%}** (combined score delta `{l1_rem_v.effect_size:+.2f}` pts, `p_adj={l1_rem_v.p_adj:.4f}` in the `remove`-only family). Because `L1` sits at position 0 (top of the prompt) while `R5` sits at position 4, `L1` carries stronger positional salience and is **not** a pure behavioral duplicate of `R5`.",
         "",

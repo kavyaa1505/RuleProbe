@@ -120,3 +120,23 @@ def test_reporter_surfaces_compliance_noise_floor_and_negate_diagnostic():
     assert "Low baseline compliance" in out
     assert "26.7%" in out
     assert "Sensitivity diagnostic (negate operator)" in out
+
+
+def test_remove_and_negate_effects_never_pooled():
+    """Regression test: RuleAnalyzer must compute separate effect_size for remove vs negate."""
+    rules = [Rule(id="L1", text='Begin with "Verdict:"', position=0)]
+    baseline = {f"s{i}": [80.0, 80.0] for i in range(6)}
+    m_remove = {f"s{i}": [60.0, 60.0] for i in range(6)}  # delta = -20.0
+    m_negate = {f"s{i}": [80.0, 80.0] for i in range(6)}  # delta = 0.0
+
+    analyzer = RuleAnalyzer(materiality_threshold=5.0, seed=42)
+    verdicts = analyzer.analyze(
+        rules=rules,
+        baseline_scores=baseline,
+        mutant_scores={"M_rem": m_remove, "M_neg": m_negate},
+        mutant_to_rule={"M_rem": ("L1", Operator.remove), "M_neg": ("L1", Operator.negate)},
+    )
+    by_op = {v.operator: v for v in verdicts}
+    assert by_op[Operator.remove].effect_size == -20.0
+    assert by_op[Operator.negate].effect_size == 0.0
+

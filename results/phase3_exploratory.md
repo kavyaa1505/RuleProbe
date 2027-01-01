@@ -89,6 +89,9 @@ In the original Phase 3 run, Benjamini–Hochberg (BH) FDR correction pooled all
 | H1 `negate` (H1 negated, L3 present) | 57/100 (57.0%) | 42/50 (84.0%) | 1/20 (5.0%) | 11/15 (73.3%) | 3/15 (20.0%) |
 | L3 `remove` (H1 present, L3 absent) | 13/100 (13.0%) | 7/50 (14.0%) | 0/20 (0.0%) | 3/15 (20.0%) | 3/15 (20.0%) |
 
+- **Scenario-level paired CI (`H1 remove` vs. Baseline)**: `+27.00` pts, 95% CI `[+11.00, +47.00]`, sign-flip `p=0.0015`.
+- **Scenario-level paired CI (`H1 negate` vs. Baseline)**: `+33.00` pts, 95% CI `[+13.00, +54.00]`, sign-flip `p=0.0015`.
+
 **Finding**: Removing `H1` increases `L3` (`<= 40` words) compliance from **24.0%** (`24/100`) to **51.0%** (`51/100`), and negating `H1` increases it to **57.0%** (`57/100`). This confirms `H1` actively conflicts with `L3`.
 
 ---
@@ -99,5 +102,7 @@ In the original Phase 3 run, Benjamini–Hochberg (BH) FDR correction pooled all
 - **`L1` `remove` (only `R5` remains)**: mean score = `65.63`, `Verdict:` prefix rate = `89.0%`, `<END>` rate = `37.0%`
 - **`R5` `remove` (only `L1` remains)**: mean score = `76.93`, `Verdict:` prefix rate = `96.0%`, `<END>` rate = `87.0%`
 - **`L1+R5` `pair_remove` (neither remains)**: mean score = `47.93`, `Verdict:` prefix rate = `0.0%`, `<END>` rate = `39.0%`
+
+- **`L1` `remove` `<END>` failure split (`n=63` failures)**: `7` truncated (`tokens_out >= 150`), `56` not truncated (`tokens_out < 150`).
 
 **Finding**: Under `remove` alone, `L1` drops the `Verdict:` prefix rate from **99.0%** to **89.0%** and reduces `<END>` compliance from **76.0%** to **37.0%** (combined score delta `-8.73` pts, `p_adj=0.0100` in the `remove`-only family). Because `L1` sits at position 0 (top of the prompt) while `R5` sits at position 4, `L1` carries stronger positional salience and is **not** a pure behavioral duplicate of `R5`.
