@@ -350,6 +350,18 @@ class RuleAnalyzer:
                 has_scenarios=len(supporting) > 0,
             )
 
+            diag_dir: str | None = None
+            diag_sig: bool | None = None
+            if operator == Operator.negate:
+                m = self.materiality_threshold
+                diag_sig = bool(p_adj < self.alpha and abs(effect) > m)
+                if effect > m:
+                    diag_dir = "positive"
+                elif effect < -m:
+                    diag_dir = "negative"
+                else:
+                    diag_dir = "none"
+
             verdicts.append(RuleVerdict(
                 rule_id=rule_id,
                 operator=operator,
@@ -361,6 +373,8 @@ class RuleAnalyzer:
                 verdict=verdict,
                 supporting_scenarios=supporting,
                 compliance_rate=compliance_rates.get(rule_id) if compliance_rates else None,
+                diagnostic_direction=diag_dir,
+                diagnostic_significant=diag_sig,
             ))
 
         return verdicts
@@ -384,6 +398,10 @@ class RuleAnalyzer:
         if not has_scenarios:
             return Verdict.untested
 
+        # Negate is a sensitivity diagnostic only — never emit a rule verdict
+        if operator == Operator.negate:
+            return Verdict.diagnostic
+
         m = self.materiality_threshold
 
         # 1. Statistically significant AND practically material
@@ -392,8 +410,6 @@ class RuleAnalyzer:
                 return Verdict.load_bearing if effect < -m else Verdict.harmful
             elif operator == Operator.move:
                 return Verdict.order_sensitive
-            elif operator == Operator.negate:
-                return Verdict.load_bearing if effect < -m else Verdict.ignored
             else:
                 return Verdict.load_bearing if effect < -m else Verdict.harmful
 

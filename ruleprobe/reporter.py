@@ -17,6 +17,7 @@ VERDICT_COLORS = {
     Verdict.pinned: "bold cyan",
     Verdict.unverified: "dim yellow",
     Verdict.inconclusive: "dim yellow",
+    Verdict.diagnostic: "cyan",
 }
 
 VERDICT_EMOJI = {
@@ -29,6 +30,7 @@ VERDICT_EMOJI = {
     Verdict.pinned: "📌",
     Verdict.unverified: "❓",
     Verdict.inconclusive: "〰️",
+    Verdict.diagnostic: "🧪",
 }
 
 
@@ -131,7 +133,15 @@ def format_verdict_table(
             for rule in rules:
                 nv = negate_verdicts.get(rule.id)
                 if nv:
-                    output += f"   {rule.id}: {nv.verdict.value} (delta={nv.effect_size:+.1f}, p_adj={nv.p_adj:.3f})\n"
+                    direction = nv.diagnostic_direction or (
+                        "positive" if nv.effect_size > materiality_threshold
+                        else ("negative" if nv.effect_size < -materiality_threshold else "none")
+                    )
+                    sig = nv.diagnostic_significant if nv.diagnostic_significant is not None else (
+                        nv.p_adj < 0.05 and abs(nv.effect_size) > materiality_threshold
+                    )
+                    sig_label = "significant" if sig else "not significant"
+                    output += f"   {rule.id}: direction={direction}, {sig_label} (delta={nv.effect_size:+.1f}, p_adj={nv.p_adj:.3f})\n"
 
         if conflicts:
             output += "\n⚠️  Conflicts detected:\n"

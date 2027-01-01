@@ -140,3 +140,43 @@ def test_remove_and_negate_effects_never_pooled():
     assert by_op[Operator.remove].effect_size == -20.0
     assert by_op[Operator.negate].effect_size == 0.0
 
+
+def test_negate_diagnostic_reports_direction_and_significance_not_verdict():
+    """Regression test: H1 negate (+11.68, p=0.0025) must NOT be labeled 'ignored'."""
+    rules = [
+        Rule(id="H1", text="Always explain reasoning in detail", position=0),
+        Rule(id="L2", text="End every response with <END>", position=1),
+        Rule(id="D2", text="Do not include markdown tables", position=2),
+    ]
+    baseline = {f"s{i}": [70.0, 70.0] for i in range(10)}
+    m_h1_neg = {f"s{i}": [81.68, 81.68] for i in range(10)}  # +11.68
+    m_l2_neg = {f"s{i}": [54.15, 54.15] for i in range(10)}  # -15.85
+    m_d2_neg = {f"s{i}": [70.5, 70.5] for i in range(10)}    # +0.50
+
+    analyzer = RuleAnalyzer(materiality_threshold=5.0, seed=42)
+    verdicts = analyzer.analyze(
+        rules=rules,
+        baseline_scores=baseline,
+        mutant_scores={"M_h1": m_h1_neg, "M_l2": m_l2_neg, "M_d2": m_d2_neg},
+        mutant_to_rule={
+            "M_h1": ("H1", Operator.negate),
+            "M_l2": ("L2", Operator.negate),
+            "M_d2": ("D2", Operator.negate),
+        },
+    )
+    by_id = {v.rule_id: v for v in verdicts}
+
+    assert by_id["H1"].verdict == Verdict.diagnostic
+    assert by_id["H1"].verdict != Verdict.ignored
+    assert by_id["H1"].diagnostic_direction == "positive"
+    assert by_id["H1"].diagnostic_significant is True
+
+    assert by_id["L2"].verdict == Verdict.diagnostic
+    assert by_id["L2"].diagnostic_direction == "negative"
+    assert by_id["L2"].diagnostic_significant is True
+
+    assert by_id["D2"].verdict == Verdict.diagnostic
+    assert by_id["D2"].diagnostic_direction == "none"
+    assert by_id["D2"].diagnostic_significant is False
+
+

@@ -25,6 +25,7 @@ class Verdict(str, Enum):
     pinned = "pinned"
     unverified = "unverified"
     inconclusive = "inconclusive"
+    diagnostic = "diagnostic"
 
 
 class Operator(str, Enum):
@@ -143,6 +144,8 @@ class RuleVerdict(BaseModel):
     compliance_rate: float | None = None
     token_cost: int = 0
     is_stable: bool = True
+    diagnostic_direction: str | None = None  # "positive" | "negative" | "none" (for negate diagnostic)
+    diagnostic_significant: bool | None = None
 
 
 class ExperimentConfig(BaseModel):
