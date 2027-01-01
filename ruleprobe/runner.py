@@ -84,6 +84,7 @@ class RunCache:
     async def close(self):
         if self._db:
             await self._db.close()
+            self._db = None
 
 
 # ---------------------------------------------------------------------------
@@ -144,11 +145,13 @@ class ExperimentRunner:
         # Cache hit?
         cached = await self.cache.get(cache_key)
         if cached:
+            if self.progress_cb:
+                self.progress_cb(cached)
             return cached
 
         # Budget guard
         if not await self._budget_ok():
-            return Run(
+            run = Run(
                 id=str(uuid.uuid4()),
                 mutant_id=mutant.id,
                 scenario_id=scenario.id,
@@ -156,6 +159,9 @@ class ExperimentRunner:
                 model=model,
                 error="budget_exceeded",
             )
+            if self.progress_cb:
+                self.progress_cb(run)
+            return run
 
         # Execute with retries
         last_error = ""
@@ -181,11 +187,13 @@ class ExperimentRunner:
                 )
                 await self.cache.set(cache_key, run)
                 await self._charge(result.cost)
+                if self.progress_cb:
+                    self.progress_cb(run)
                 return run
 
             except BudgetExceededError as e:
                 logger.warning(f"Run stopped: {e}")
-                return Run(
+                run = Run(
                     id=str(uuid.uuid4()),
                     mutant_id=mutant.id,
                     scenario_id=scenario.id,
@@ -193,13 +201,16 @@ class ExperimentRunner:
                     model=model,
                     error="budget_exceeded",
                 )
+                if self.progress_cb:
+                    self.progress_cb(run)
+                return run
             except Exception as e:
                 last_error = str(e)
                 wait = 2 ** attempt
                 logger.warning(f"Run attempt {attempt + 1} failed: {e}. Retrying in {wait}s")
                 await asyncio.sleep(wait)
 
-        return Run(
+        run = Run(
             id=str(uuid.uuid4()),
             mutant_id=mutant.id,
             scenario_id=scenario.id,
@@ -207,6 +218,9 @@ class ExperimentRunner:
             model=model,
             error=last_error,
         )
+        if self.progress_cb:
+            self.progress_cb(run)
+        return run
 
     async def run_experiment(self, plan: ExperimentPlan) -> list[Run]:
         """Execute all runs in the plan concurrently."""
@@ -222,10 +236,6 @@ class ExperimentRunner:
 
         results = await asyncio.gather(*tasks, return_exceptions=False)
         runs = list(results)
-
-        if self.progress_cb:
-            for run in runs:
-                self.progress_cb(run)
 
         await self.cache.close()
         return runs

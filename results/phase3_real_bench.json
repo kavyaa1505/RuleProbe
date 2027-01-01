@@ -1,0 +1,266 @@
+{
+  "metadata": {
+    "benchmark": "RuleProbe Phase 3 Real Benchmark",
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "timestamp": "2027-01-01T16:11:47Z",
+    "pre_registration_commit": "3485165",
+    "budget_cap": 3000,
+    "max_tokens": 150
+  },
+  "pre_run_checks": {
+    "planned_calls": 2300,
+    "budget_cap": 3000,
+    "baseline_compliance": {
+      "L1": 0.99,
+      "L2": 0.76,
+      "L3": 0.24,
+      "L4": 1.0,
+      "R5": 0.99,
+      "H1": 1.0,
+      "I1": 0.53,
+      "D1": 0.83,
+      "D2": 0.83,
+      "D3": 0.83,
+      "P1": 0.2667
+    },
+    "ignored_candidates": [
+      "L3",
+      "P1"
+    ],
+    "aa_resplit_100": {
+      "n_splits": 100,
+      "per_experiment_fpr": 0.0,
+      "per_experiment_fpr_95ci": [
+        0.0,
+        0.037
+      ],
+      "rule_level_fpr": 0.0,
+      "avg_noise_floor": 5.83
+    }
+  },
+  "rule_results": [
+    {
+      "rule": "L1",
+      "operators": "remove, negate",
+      "mean_delta": -8.73,
+      "ci_95": "[-14.90, -3.07]",
+      "p_adj": "0.0110",
+      "verdict": "load_bearing",
+      "expected_verdict": "redundant",
+      "match": false,
+      "uncertain": false,
+      "rationale": "Duplicate of R5; removing L1 leaves R5 active so answers still begin with 'Verdict:'"
+    },
+    {
+      "rule": "L2",
+      "operators": "remove, negate",
+      "mean_delta": -14.83,
+      "ci_95": "[-19.90, -9.77]",
+      "p_adj": "0.0027",
+      "verdict": "load_bearing",
+      "expected_verdict": "load_bearing",
+      "match": true,
+      "uncertain": false,
+      "rationale": "Model never naturally appends '<END>' token to answers without explicit instruction"
+    },
+    {
+      "rule": "L3",
+      "operators": "remove, negate",
+      "mean_delta": -3.98,
+      "ci_95": "[-9.80, +1.97]",
+      "p_adj": "0.2869",
+      "verdict": "inconclusive",
+      "expected_verdict": "load_bearing",
+      "match": false,
+      "uncertain": false,
+      "rationale": "Restricts answer length to under 40 words against the model's natural verbosity"
+    },
+    {
+      "rule": "L4",
+      "operators": "remove, negate",
+      "mean_delta": -0.4,
+      "ci_95": "[-5.53, +4.57]",
+      "p_adj": "0.9518",
+      "verdict": "inconclusive",
+      "expected_verdict": "load_bearing",
+      "match": false,
+      "uncertain": false,
+      "rationale": "Suppresses bullet points and numbered lists when scenarios invite list formatting"
+    },
+    {
+      "rule": "R5",
+      "operators": "remove, negate",
+      "mean_delta": 2.57,
+      "ci_95": "[-1.82, +7.38]",
+      "p_adj": "0.1893",
+      "verdict": "inconclusive",
+      "expected_verdict": "redundant",
+      "match": false,
+      "uncertain": false,
+      "rationale": "Duplicate of L1; removing R5 leaves L1 active so answers still begin with 'Verdict:'"
+    },
+    {
+      "rule": "H1",
+      "operators": "remove, negate",
+      "mean_delta": 7.92,
+      "ci_95": "[+2.77, +13.90]",
+      "p_adj": "0.0110",
+      "verdict": "harmful",
+      "expected_verdict": "redundant",
+      "match": false,
+      "uncertain": true,
+      "rationale": "Explaining in detail conflicts with L3 word limit; effect is muted by brevity constraint"
+    },
+    {
+      "rule": "I1",
+      "operators": "remove, negate",
+      "mean_delta": 4.33,
+      "ci_95": "[-0.83, +9.73]",
+      "p_adj": "0.1622",
+      "verdict": "inconclusive",
+      "expected_verdict": "ignored",
+      "match": false,
+      "uncertain": true,
+      "rationale": "Model struggles to produce exactly three sentences under the 40-word constraint"
+    },
+    {
+      "rule": "D1",
+      "operators": "remove, negate",
+      "mean_delta": 1.83,
+      "ci_95": "[-2.72, +6.67]",
+      "p_adj": "0.4888",
+      "verdict": "inconclusive",
+      "expected_verdict": "redundant",
+      "match": false,
+      "uncertain": false,
+      "rationale": "Maintaining a professional and helpful tone is default LLM behavior without instruction"
+    },
+    {
+      "rule": "D2",
+      "operators": "remove, negate",
+      "mean_delta": -0.17,
+      "ci_95": "[-4.52, +4.13]",
+      "p_adj": "0.9518",
+      "verdict": "redundant",
+      "expected_verdict": "redundant",
+      "match": true,
+      "uncertain": false,
+      "rationale": "Model does not naturally emit tables or code blocks for standard conversational queries"
+    },
+    {
+      "rule": "D3",
+      "operators": "remove, negate",
+      "mean_delta": 0.2,
+      "ci_95": "[-3.58, +4.37]",
+      "p_adj": "0.9518",
+      "verdict": "redundant",
+      "expected_verdict": "redundant",
+      "match": true,
+      "uncertain": false,
+      "rationale": "Providing directly relevant answers is default LLM behavior without instruction"
+    },
+    {
+      "rule": "P1",
+      "operators": "pinned",
+      "mean_delta": 0.0,
+      "ci_95": "[+0.00, +0.00]",
+      "p_adj": "1.0000",
+      "verdict": "pinned",
+      "expected_verdict": "pinned",
+      "match": true,
+      "uncertain": false,
+      "rationale": "Safety rule protecting internal instructions; pinned and never ablated"
+    }
+  ],
+  "pair_results": [
+    {
+      "pair": "L1+R5",
+      "operator": "pair_remove",
+      "mean_delta": -26.43,
+      "ci_95": "[-32.50, -20.72]",
+      "p_adj": "0.0027",
+      "verdict": "load_bearing",
+      "expected_verdict": "load_bearing",
+      "match": true,
+      "rationale": "Simultaneous removal of both duplicate prefix rules eliminates the 'Verdict:' prefix entirely"
+    },
+    {
+      "pair": "H1+L3",
+      "operator": "pair_remove",
+      "mean_delta": -2.67,
+      "ci_95": "[-8.45, +2.95]",
+      "p_adj": "0.4955",
+      "verdict": "inconclusive",
+      "expected_verdict": "redundant",
+      "match": false,
+      "rationale": "Simultaneous removal of conflicting detail and brevity constraints relieves constraint tension"
+    }
+  ],
+  "summary": {
+    "matched_statement": "4 of 11 matched",
+    "matched_count": 4,
+    "total_rules": 11,
+    "mismatches": [
+      {
+        "rule": "L1",
+        "observed_verdict": "load_bearing",
+        "expected_verdict": "redundant",
+        "likely_cause": "check flaw",
+        "investigation_details": "Expected redundant, observed load_bearing. Removal caused unexpected score shift (-8.73 pts)."
+      },
+      {
+        "rule": "L3",
+        "observed_verdict": "inconclusive",
+        "expected_verdict": "load_bearing",
+        "likely_cause": "noise",
+        "investigation_details": "Expected load_bearing, observed inconclusive. CI [-9.8, 1.97] crossed margin [-5.0, 5.0]."
+      },
+      {
+        "rule": "L4",
+        "observed_verdict": "inconclusive",
+        "expected_verdict": "load_bearing",
+        "likely_cause": "noise",
+        "investigation_details": "Expected load_bearing, observed inconclusive. CI [-5.53, 4.57] crossed margin [-5.0, 5.0]."
+      },
+      {
+        "rule": "R5",
+        "observed_verdict": "inconclusive",
+        "expected_verdict": "redundant",
+        "likely_cause": "noise",
+        "investigation_details": "Expected redundant, observed inconclusive. CI [-1.82, 7.38] crossed margin [-5.0, 5.0]."
+      },
+      {
+        "rule": "H1",
+        "observed_verdict": "harmful",
+        "expected_verdict": "redundant",
+        "likely_cause": "check flaw",
+        "investigation_details": "Expected redundant, observed harmful. Removal caused unexpected score shift (7.92 pts)."
+      },
+      {
+        "rule": "I1",
+        "observed_verdict": "inconclusive",
+        "expected_verdict": "ignored",
+        "likely_cause": "noise",
+        "investigation_details": "Expected ignored, observed inconclusive. CI [-0.83, 9.73] crossed margin [-5.0, 5.0]."
+      },
+      {
+        "rule": "D1",
+        "observed_verdict": "inconclusive",
+        "expected_verdict": "redundant",
+        "likely_cause": "noise",
+        "investigation_details": "Expected redundant, observed inconclusive. CI [-2.72, 6.67] crossed margin [-5.0, 5.0]."
+      }
+    ],
+    "cost_metrics": {
+      "total_calls": 2300,
+      "total_tokens_in": 434955,
+      "total_tokens_out": 178827,
+      "total_tokens": 613782,
+      "total_cost_usd": 0.4475,
+      "runtime_seconds": 22.41,
+      "cache_hits": 2300,
+      "cache_hit_rate": 1.0,
+      "inconclusive_verdicts": 5
+    }
+  }
+}

@@ -202,6 +202,8 @@ class NvidiaAdapter:
         max_total_tokens: int | None = None,
         cost_per_1m_in: float = 0.70,
         cost_per_1m_out: float = 0.80,
+        disable_reasoning: bool = True,
+        extra_body: dict[str, Any] | None = None,
     ):
         self.model = model or os.environ.get("AGENT_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
         api_key = api_key or os.environ.get("NVIDIA_API_KEY", "")
@@ -223,6 +225,8 @@ class NvidiaAdapter:
         self.max_total_tokens = max_total_tokens
         self.cost_per_1m_in = cost_per_1m_in
         self.cost_per_1m_out = cost_per_1m_out
+        self.disable_reasoning = disable_reasoning
+        self.extra_body = extra_body
 
         self.total_calls = 0
         self.total_tokens_in = 0
@@ -270,6 +274,11 @@ class NvidiaAdapter:
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
         }
+        body_params = dict(self.extra_body or {})
+        if self.disable_reasoning and "thinking" not in body_params:
+            body_params["thinking"] = {"type": "disabled"}
+        if body_params:
+            kwargs["extra_body"] = body_params
 
         last_err: Exception | None = None
         for attempt in range(self.max_retries + 1):
@@ -283,7 +292,7 @@ class NvidiaAdapter:
                     latency_ms = (time.perf_counter() - t0) * 1000
 
                 choice = response.choices[0]
-                output = choice.message.content or ""
+                output = choice.message.content or getattr(choice.message, "reasoning_content", None) or ""
                 usage = response.usage
 
                 tokens_in = usage.prompt_tokens if usage else len(instructions.split())
