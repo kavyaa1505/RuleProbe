@@ -41,6 +41,8 @@ def format_verdict_table(
     spent_usd: float = 0.0,
     interactions: list | None = None,
     subgroups: list | None = None,
+    noise_floor: float | None = None,
+    materiality_threshold: float = 5.0,
 ) -> str:
     """Format results as a rich terminal table."""
     try:
@@ -54,24 +56,30 @@ def format_verdict_table(
 
         table = Table(title="RuleProbe Analysis", show_lines=True)
         table.add_column("ID", style="dim", width=12)
-        table.add_column("Rule Text", width=45)
+        table.add_column("Rule Text", width=40)
         table.add_column("Verdict", width=16)
         table.add_column("Effect", justify="right", width=8)
         table.add_column("95% CI", width=16)
         table.add_column("p_adj", justify="right", width=7)
+        table.add_column("Compliance", justify="right", width=14)
 
-        # Group verdicts by rule
+        # Main verdict uses `remove` only; `negate` is kept as sensitivity diagnostic.
         rule_verdicts: dict[str, RuleVerdict] = {}
+        negate_verdicts: dict[str, RuleVerdict] = {}
         for v in verdicts:
-            # Prefer 'remove' operator verdict as primary
-            if v.rule_id not in rule_verdicts or v.operator.value == "remove":
+            if v.operator.value == "remove":
+                rule_verdicts[v.rule_id] = v
+            elif v.operator.value == "negate":
+                negate_verdicts[v.rule_id] = v
+            elif v.rule_id not in rule_verdicts:
                 rule_verdicts[v.rule_id] = v
 
+        low_compliance_warnings: list[str] = []
         for rule in rules:
             v = rule_verdicts.get(rule.id)
             if v is None:
                 table.add_row(
-                    rule.id, rule.text[:45], "untested", "-", "-", "-"
+                    rule.id, rule.text[:40], "untested", "-", "-", "-", "-"
                 )
                 continue
 
@@ -81,21 +89,49 @@ def format_verdict_table(
             effect_str = f"{v.effect_size:+.1f}"
             ci_str = f"[{v.ci_low:+.1f}, {v.ci_high:+.1f}]"
             p_str = f"{v.p_adj:.3f}"
+            if v.compliance_rate is not None:
+                low_flag = " (low)" if v.compliance_rate < 0.5 else ""
+                comp_str = f"{v.compliance_rate:.1%}{low_flag}"
+                if v.compliance_rate < 0.5:
+                    low_compliance_warnings.append(
+                        f"{rule.id} ({v.verdict.value}): {v.compliance_rate:.1%} low compliance"
+                    )
+            else:
+                comp_str = "-"
 
             table.add_row(
                 rule.id,
-                rule.text[:45] + ("…" if len(rule.text) > 45 else ""),
+                rule.text[:40] + ("…" if len(rule.text) > 40 else ""),
                 Text(verdict_str, style=color),
                 effect_str,
                 ci_str,
                 p_str,
+                comp_str,
             )
 
         buf = io.StringIO()
-        console = Console(file=buf, width=120)
+        console = Console(file=buf, width=130)
         console.print(table)
 
         output = buf.getvalue()
+
+        if noise_floor is not None and noise_floor > materiality_threshold:
+            output += (
+                f"\n⚠️  Noise floor warning: empirical noise floor ({noise_floor:.2f} pts) "
+                f"exceeds materiality margin ({materiality_threshold:.1f} pts).\n"
+            )
+
+        if low_compliance_warnings:
+            output += "\n⚠️  Low baseline compliance (<50%):\n"
+            for w in low_compliance_warnings:
+                output += f"   {w}\n"
+
+        if negate_verdicts:
+            output += "\n🧪 Sensitivity diagnostic (negate operator):\n"
+            for rule in rules:
+                nv = negate_verdicts.get(rule.id)
+                if nv:
+                    output += f"   {rule.id}: {nv.verdict.value} (delta={nv.effect_size:+.1f}, p_adj={nv.p_adj:.3f})\n"
 
         if conflicts:
             output += "\n⚠️  Conflicts detected:\n"
@@ -136,7 +172,12 @@ def _plain_table(rules, verdicts, conflicts, minimal_rules, spent_usd) -> str:
     lines.append(f"{'ID':<15} {'Rule':<40} {'Verdict':<16} {'Effect':>8} {'CI':>18}")
     lines.append("-" * 80)
 
-    rule_verdicts = {v.rule_id: v for v in verdicts}
+    rule_verdicts: dict[str, RuleVerdict] = {}
+    for v in verdicts:
+        if v.operator.value == "remove":
+            rule_verdicts[v.rule_id] = v
+        elif v.rule_id not in rule_verdicts and v.operator.value != "negate":
+            rule_verdicts[v.rule_id] = v
     for rule in rules:
         v = rule_verdicts.get(rule.id)
         if v:
@@ -178,7 +219,12 @@ def format_markdown_pr_comment(
         "|------|------|---------|--------|--------|-------|",
     ]
 
-    rule_verdicts = {v.rule_id: v for v in verdicts}
+    rule_verdicts: dict[str, RuleVerdict] = {}
+    for v in verdicts:
+        if v.operator.value == "remove":
+            rule_verdicts[v.rule_id] = v
+        elif v.rule_id not in rule_verdicts and v.operator.value != "negate":
+            rule_verdicts[v.rule_id] = v
     for rule in rules:
         changed_marker = " 🔄" if changed_rule_ids and rule.id in changed_rule_ids else ""
         v = rule_verdicts.get(rule.id)

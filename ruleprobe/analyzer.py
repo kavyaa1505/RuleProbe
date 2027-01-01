@@ -322,9 +322,18 @@ class RuleAnalyzer:
 
             mutant_effects.append((mutant_id, rule_id, operator, effect, ci_low, ci_high, p_val, common_scenarios))
 
-        # FDR correction across ALL (rule x operator) tests together
-        p_values = [e[6] for e in mutant_effects]
-        p_adj_list = benjamini_hochberg(p_values)
+        # FDR correction per operator family so sensitivity diagnostics (e.g. negate)
+        # or pair_remove tests do not inflate the primary `remove` family.
+        indices_by_op: dict[Operator, list[int]] = defaultdict(list)
+        for i, e in enumerate(mutant_effects):
+            indices_by_op[e[2]].append(i)
+
+        p_adj_list = [1.0] * len(mutant_effects)
+        for op, idxs in indices_by_op.items():
+            op_pvals = [mutant_effects[i][6] for i in idxs]
+            op_padj = benjamini_hochberg(op_pvals)
+            for i, padj in zip(idxs, op_padj):
+                p_adj_list[i] = padj
 
         for i, (mutant_id, rule_id, operator, effect, ci_low, ci_high, p_val, supporting) in enumerate(mutant_effects):
             p_adj = p_adj_list[i]

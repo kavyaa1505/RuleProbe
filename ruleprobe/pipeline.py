@@ -215,6 +215,8 @@ class RuleProbe:
                 interactions=interactions,
                 subgroups=subgroups,
                 spent_usd=spent,
+                noise_floor=analyzer.last_empirical_noise_floor,
+                materiality_threshold=cfg.materiality_threshold,
             )
 
         return {
