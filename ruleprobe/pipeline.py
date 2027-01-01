@@ -10,7 +10,14 @@ from pathlib import Path
 from typing import Any
 
 from .adapters import AgentAdapter, get_adapter
-from .analyzer import RuleAnalyzer, detect_conflicts
+from .analyzer import (
+    RuleAnalyzer,
+    benjamini_hochberg,
+    detect_conflicts,
+    scenario_paired_bootstrap_ci,
+    scenario_sign_flip_p_value,
+)
+from .interactions import analyze_pair_interactions, analyze_subgroup_attribution
 from .models import (
     ExperimentConfig,
     Experiment,
@@ -123,12 +130,15 @@ class RuleProbe:
             else:
                 mutant_score_map.setdefault(run.mutant_id, {}).setdefault(run.scenario_id, []).append(s)
 
-        # Build mutant → (rule_id, operator) mapping
-        mutant_map = {m.id: m for m in plan.mutants}
+        # Build mutant → (rule_id, operator) mapping for single-rule mutants
+        # and collect pair mutants separately
         mutant_to_rule: dict[str, tuple[str, Any]] = {}
+        pair_mutants: list[Any] = []
         for mutant in plan.mutants:
-            if mutant.rule_ids:
+            if len(mutant.rule_ids) == 1:
                 mutant_to_rule[mutant.id] = (mutant.rule_ids[0], mutant.operator)
+            elif len(mutant.rule_ids) >= 2:
+                pair_mutants.append(mutant)
 
         analyzer = RuleAnalyzer(
             materiality_threshold=cfg.materiality_threshold,
@@ -142,20 +152,77 @@ class RuleProbe:
 
         conflicts = detect_conflicts(verdicts)
 
+        # Subgroup attribution across scenario tags
+        subgroups = analyze_subgroup_attribution(
+            baseline_scores=baseline_scores,
+            mutant_scores=mutant_score_map,
+            mutant_to_rule=mutant_to_rule,
+            scenarios=scenarios,
+        )
+
+        # Pair-remove interaction analysis (duplicate masking / conflicts / synergy)
+        raw_pair_stats: list[tuple[str, str, float, float]] = []
+        for pm in pair_mutants:
+            s_map = mutant_score_map.get(pm.id, {})
+            common = [
+                s for s in s_map
+                if s in baseline_scores and baseline_scores[s] and s_map[s]
+            ]
+            if not common:
+                continue
+            d_s = [float(sum(s_map[s]) / len(s_map[s]) - sum(baseline_scores[s]) / len(baseline_scores[s])) for s in common]
+            eff, _, _ = scenario_paired_bootstrap_ci(baseline_scores, s_map, seed=analyzer.seed)
+            p_val = scenario_sign_flip_p_value(d_s, seed=analyzer.seed)
+            raw_pair_stats.append((pm.rule_ids[0], pm.rule_ids[1], eff, p_val))
+
+        pair_p_adj = benjamini_hochberg([x[3] for x in raw_pair_stats])
+        pair_results = [
+            (r1, r2, eff, padj)
+            for (r1, r2, eff, _), padj in zip(raw_pair_stats, pair_p_adj)
+        ]
+        interactions = analyze_pair_interactions(
+            single_verdicts=verdicts,
+            pair_results=pair_results,
+            materiality_threshold=cfg.materiality_threshold,
+        )
+
         # --- 7. REPORT
         elapsed = time.perf_counter() - t_start
 
         if cfg.output_format == "json":
-            report = format_json(rules, verdicts, spent_usd=spent, elapsed_s=elapsed)
+            report = format_json(
+                rules,
+                verdicts,
+                interactions=[vars(x) for x in interactions],
+                subgroups=[vars(x) for x in subgroups],
+                spent_usd=spent,
+                elapsed_s=elapsed,
+            )
         elif cfg.output_format == "markdown":
-            report = format_markdown_pr_comment(rules, verdicts, conflicts=conflicts, spent_usd=spent)
+            report = format_markdown_pr_comment(
+                rules,
+                verdicts,
+                conflicts=conflicts,
+                interactions=interactions,
+                subgroups=subgroups,
+                spent_usd=spent,
+            )
         else:
-            report = format_verdict_table(rules, verdicts, conflicts=conflicts, spent_usd=spent)
+            report = format_verdict_table(
+                rules,
+                verdicts,
+                conflicts=conflicts,
+                interactions=interactions,
+                subgroups=subgroups,
+                spent_usd=spent,
+            )
 
         return {
             "rules": rules,
             "verdicts": verdicts,
             "conflicts": conflicts,
+            "interactions": interactions,
+            "subgroups": subgroups,
             "runs": runs,
             "scores": run_scores,
             "spent_usd": spent,

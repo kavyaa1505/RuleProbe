@@ -16,6 +16,7 @@ VERDICT_COLORS = {
     Verdict.untested: "dim",
     Verdict.pinned: "bold cyan",
     Verdict.unverified: "dim yellow",
+    Verdict.inconclusive: "dim yellow",
 }
 
 VERDICT_EMOJI = {
@@ -27,6 +28,7 @@ VERDICT_EMOJI = {
     Verdict.untested: "⬜",
     Verdict.pinned: "📌",
     Verdict.unverified: "❓",
+    Verdict.inconclusive: "〰️",
 }
 
 
@@ -37,6 +39,8 @@ def format_verdict_table(
     minimal_rules: list[Rule] | None = None,
     baseline_score: float | None = None,
     spent_usd: float = 0.0,
+    interactions: list | None = None,
+    subgroups: list | None = None,
 ) -> str:
     """Format results as a rich terminal table."""
     try:
@@ -98,6 +102,20 @@ def format_verdict_table(
             for a, b, desc in conflicts:
                 output += f"   {a} ↔ {b}: {desc}\n"
 
+        if interactions:
+            non_ind = [ix for ix in interactions if ix.interaction_type != "independent"]
+            if non_ind:
+                output += "\n🔗 Rule Interactions:\n"
+                for ix in non_ind:
+                    output += f"   [{ix.interaction_type}] {ix.rule_a_id} + {ix.rule_b_id}: {ix.description}\n"
+
+        if subgroups:
+            notable = [sg for sg in subgroups if abs(sg.mean_delta) >= 5.0]
+            if notable:
+                output += "\n🏷️  Notable Subgroup Effects (|delta| >= 5.0):\n"
+                for sg in notable[:10]:
+                    output += f"   {sg.rule_id} ({sg.operator.value}) [{sg.tag}]: {sg.mean_delta:+.1f} (n={sg.scenario_count})\n"
+
         if minimal_rules is not None:
             orig_count = len(rules)
             min_count = len(minimal_rules)
@@ -149,6 +167,8 @@ def format_markdown_pr_comment(
     conflicts: list[tuple[str, str, str]] | None = None,
     minimal_rules: list[Rule] | None = None,
     spent_usd: float = 0.0,
+    interactions: list | None = None,
+    subgroups: list | None = None,
 ) -> str:
     """Generate Markdown suitable for a GitHub PR comment."""
     lines = [
@@ -175,6 +195,20 @@ def format_markdown_pr_comment(
         lines += ["", "### ⚠️ Conflicts detected", ""]
         for a, b, desc in conflicts:
             lines.append(f"- `{a}` ↔ `{b}`: {desc}")
+
+    if interactions:
+        non_ind = [ix for ix in interactions if ix.interaction_type != "independent"]
+        if non_ind:
+            lines += ["", "### 🔗 Rule Interactions", ""]
+            for ix in non_ind:
+                lines.append(f"- **{ix.interaction_type}** (`{ix.rule_a_id}` + `{ix.rule_b_id}`): {ix.description}")
+
+    if subgroups:
+        notable = [sg for sg in subgroups if abs(sg.mean_delta) >= 5.0]
+        if notable:
+            lines += ["", "### 🏷️ Scenario Subgroup Attribution", ""]
+            for sg in notable[:10]:
+                lines.append(f"- `{sg.rule_id}` ({sg.operator.value}) on `{sg.tag}`: `{sg.mean_delta:+.1f}` (n={sg.scenario_count})")
 
     if minimal_rules is not None:
         orig = len(rules)

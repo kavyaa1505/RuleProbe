@@ -31,7 +31,7 @@ console = Console()
 def analyze(
     instruction_file: str = typer.Argument(..., help="Path to AGENTS.md / CLAUDE.md / system prompt"),
     scenarios: Optional[str] = typer.Option(None, "--scenarios", "-s", help="Path to scenarios YAML"),
-    adapter: str = typer.Option("mock", "--adapter", "-a", help="Agent adapter: mock | openai | anthropic"),
+    adapter: str = typer.Option("mock", "--adapter", "-a", help="Agent adapter: mock | openai | anthropic | nvidia"),
     model: str = typer.Option("gpt-4o-mini", "--model", "-m", help="LLM model name"),
     runs: int = typer.Option(5, "--runs", "-n", help="Runs per mutant"),
     budget: float = typer.Option(5.0, "--budget", "-b", help="Budget cap in USD (e.g. 5usd)"),
@@ -293,6 +293,27 @@ def compare(
             console.print(f"[yellow]⚡ Divergent:[/yellow] {rule.text[:50]}")
             for m, v in verdicts_by_model.items():
                 console.print(f"   {m}: {v}")
+
+
+# ---------------------------------------------------------------------------
+# ruleprobe generate-scenarios
+# ---------------------------------------------------------------------------
+
+@app.command("generate-scenarios")
+def generate_scenarios_cmd(
+    instruction_file: str = typer.Argument(..., help="Instruction file to generate scenarios for"),
+    out: str = typer.Option("scenarios.generated.yaml", "--out", "-o", help="Output YAML path"),
+    n_per_rule: int = typer.Option(2, "--per-rule", "-n", help="Max scenarios per rule"),
+    pinned: Optional[str] = typer.Option(None, "--pinned", help="Comma-separated rule IDs or prefixes to pin"),
+):
+    """Generate rule-targeted scenarios with deterministic checks (no LLM calls)."""
+    from .scenarios import generate_scenarios_for_rules, save_scenarios
+
+    pinned_list = [p.strip() for p in pinned.split(",")] if pinned else []
+    rules = parse_file(instruction_file, pinned_ids=pinned_list)
+    scenarios = generate_scenarios_for_rules(rules, n_per_rule=n_per_rule)
+    save_scenarios(scenarios, out)
+    console.print(f"[green]Generated {len(scenarios)} scenarios for {len(rules)} rules -> {out}[/green]")
 
 
 if __name__ == "__main__":

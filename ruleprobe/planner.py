@@ -100,19 +100,25 @@ class ExperimentPlanner:
                 except Exception:
                     continue
 
-        # --- Pair-remove for detecting interactions (expensive — do last)
+        # --- Pair-remove for detecting interactions (smart pair discovery)
         if Operator.pair_remove in config.operators and len(rules) >= 2:
+            from .interactions import discover_candidate_pairs
+
             pair_op = PairRemoveOperator()
-            # Only pair rules with shared scenario coverage
-            for i, r1 in enumerate(rules[:8]):  # cap at 8 for cost
-                for r2 in rules[i + 1: i + 4]:
-                    if r1.pinned or r2.pinned:
-                        continue
-                    mutant = pair_op.apply(original_prompt, r1, r2)
-                    mutants.append(mutant)
-                    for scenario in scenarios[:3]:  # limited scenarios for pairs
-                        for rep in range(min(N, 3)):
-                            plan_runs.append((mutant.id, scenario.id, model, rep))
+            candidates = discover_candidate_pairs(rules, max_pairs=8)
+            for pair in candidates:
+                r1, r2 = pair.rule_a, pair.rule_b
+                mutant = pair_op.apply(original_prompt, r1, r2)
+                mutants.append(mutant)
+                relevant = [
+                    s for s in scenarios
+                    if not s.target_rule_ids
+                    or r1.id in s.target_rule_ids
+                    or r2.id in s.target_rule_ids
+                ] or scenarios
+                for scenario in relevant[:5]:
+                    for rep in range(min(N, 3)):
+                        plan_runs.append((mutant.id, scenario.id, model, rep))
 
         # --- Cost estimate
         total_tokens_in = len(plan_runs) * AVG_TOKENS_IN
