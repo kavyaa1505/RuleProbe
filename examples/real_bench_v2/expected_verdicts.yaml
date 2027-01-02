@@ -1,0 +1,67 @@
+# Expected verdicts intentionally left BLANK for the user to fill in and commit
+# BEFORE freezing the benchmark and running any live API calls (Stage 3).
+# Valid values for rules: load_bearing | redundant | ignored | harmful | inconclusive | pinned | uncertain
+rules:
+  L1:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  L2:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  L3:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  L4:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  R5:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  H1:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  I1:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  D1:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  D2:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  D3:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  P1:
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+
+pairs:
+  "L1+R5":
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+  "H1+L3":
+    expected_verdict: null
+    rationale: ""
+    uncertain: null
+
+# Pre-registered directional hypothesis (from Stage 1 exploratory finding)
+hypotheses:
+  H1_to_L3:
+    statement: "Removing H1 raises L3's word-limit (<= 40 words) pass rate."
+    direction: positive
+    metric: "delta_pass_rate(L3 check under H1 remove minus baseline)"
+    alpha: 0.05
+    status: pre_registered_for_v2
