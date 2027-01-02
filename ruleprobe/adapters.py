@@ -28,6 +28,7 @@ class AgentResult:
     tokens_out: int = 0
     cost: float = 0.0
     latency_ms: float = 0.0
+    finish_reason: str | None = None
 
 
 @runtime_checkable
@@ -91,6 +92,7 @@ class MockAdapter:
             tokens_out=tokens_out,
             cost=cost,
             latency_ms=self.base_latency + rng.uniform(0, 20),
+            finish_reason="stop",
         )
 
 
@@ -170,6 +172,7 @@ class OpenAIAdapter:
             tokens_out=tokens_out,
             cost=cost,
             latency_ms=latency_ms,
+            finish_reason=getattr(choice, "finish_reason", None),
         )
 
 
@@ -310,6 +313,7 @@ class NvidiaAdapter:
                     tokens_out=tokens_out,
                     cost=cost,
                     latency_ms=latency_ms,
+                    finish_reason=getattr(choice, "finish_reason", None),
                 )
 
             except Exception as e:
@@ -392,6 +396,7 @@ class AnthropicAdapter:
             tokens_out=tokens_out,
             cost=cost,
             latency_ms=latency_ms,
+            finish_reason=getattr(response, "stop_reason", None),
         )
 
 

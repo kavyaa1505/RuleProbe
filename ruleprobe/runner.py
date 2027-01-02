@@ -184,6 +184,7 @@ class ExperimentRunner:
                     tokens_out=result.tokens_out,
                     cost=result.cost,
                     latency_ms=result.latency_ms,
+                    finish_reason=result.finish_reason,
                 )
                 await self.cache.set(cache_key, run)
                 await self._charge(result.cost)

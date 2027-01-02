@@ -109,6 +109,7 @@ class Run(BaseModel):
     tokens_out: int = 0
     cost: float = 0.0
     latency_ms: float = 0.0
+    finish_reason: str | None = None
     cache_hit: bool = False
     error: str | None = None
 
