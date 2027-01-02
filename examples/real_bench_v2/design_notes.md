@@ -41,4 +41,4 @@ Pricing assumption (from `NvidiaAdapter` defaults): `$0.70 / 1M` input, `$0.80 /
 | **Primary (`remove` + 2 pairs)** | 13 | 80 | 2 | 2,080 | 1,123,200 | $0.85 | YES |
 | **Full (+10 `negate` diagnostics)** | 23 | 80 | 2 | 3,680 | 1,987,200 | $1.51 | YES |
 
-> At worst-case `500` output tokens on every call (`720` total tokens/call), `3,680` calls would cost ~`${3680*(220*price_in+500*price_out):.2f}` — still well under the `$2.00` cap.
+> At worst-case `500` output tokens on every call (`720` total tokens/call), `3,680` calls would cost ~`$2.04` — still well under the `$2.00` cap.

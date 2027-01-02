@@ -232,7 +232,7 @@ def main() -> None:
         f"| **Primary (`remove` + 2 pairs)** | {n_mutants_primary} | {n_scenarios} | {n_repeats} | {calls_primary:,} | {calls_primary*(avg_in+avg_out):,} | ${cost_primary:.2f} | YES |",
         f"| **Full (+10 `negate` diagnostics)** | {n_mutants_with_negate} | {n_scenarios} | {n_repeats} | {calls_with_negate:,} | {calls_with_negate*(avg_in+avg_out):,} | ${cost_with_negate:.2f} | YES |",
         "",
-        "> At worst-case `500` output tokens on every call (`720` total tokens/call), `3,680` calls would cost ~`${3680*(220*price_in+500*price_out):.2f}` — still well under the `$2.00` cap.",
+        f"> At worst-case `500` output tokens on every call (`720` total tokens/call), `3,680` calls would cost ~`${3680*(220*price_in+500*price_out):.2f}` — still well under the `$2.00` cap.",
         "",
     ]
 
